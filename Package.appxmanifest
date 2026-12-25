@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
          xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
-         IgnorableNamespaces="uap">
+         xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
+         IgnorableNamespaces="uap mp">
   <Identity Name="Local.JSRF.UwpFoundation" Publisher="CN=JSRF-Dev" Version="0.1.0.0" ProcessorArchitecture="x64" />
+  <!-- Required by the VS AppX packaging targets (APPX1673); unused on Xbox. -->
+  <mp:PhoneIdentity PhoneProductId="e9ef0bb1-7de9-4760-bdb3-7f5bf6dc4ad2" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
   <Properties>
     <DisplayName>JSRF UWP Foundation</DisplayName>
     <PublisherDisplayName>Local development</PublisherDisplayName>
