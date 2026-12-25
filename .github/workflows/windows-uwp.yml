@@ -48,22 +48,28 @@ jobs:
           $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvarsall.bat'
           cmd /c "`"$vcvars`" x64 uwp && set" | Where-Object { $_ -match '^(INCLUDE|LIB|LIBPATH|PATH)=' } | ForEach-Object { $n,$v = $_ -split '=',2; Set-Item -Path "env:$n" -Value $v }
           ./scripts/Package-Uwp.ps1 -Configuration Release -OutputDir AppPackages 2>&1 | Out-Null
-          Write-Host "=== CL.command.1.tlog ==="
           $t = Get-Content '.obj\x64\Release\JsrfUwp.tlog\CL.command.1.tlog' -Encoding Unicode
-          $t | ForEach-Object { ($_ -replace '/FU"[^"]*"\s*', '') }
-          Write-Host "=== FU entries ==="
-          ($t | Select-String -Pattern '/FU"[^"]*"' -AllMatches | ForEach-Object { $_.Matches } | ForEach-Object { $_.Value }) | Select-Object -Unique
-          Write-Host "=== replay tlog command ==="
           $cmdline = ($t | Where-Object { $_ -match '^/' } | Select-Object -First 1)
-          cmd /c "cl.exe $cmdline 2>&1" | Select-Object -First 6
-          Write-Host "=== replay tlog command without /FU ==="
-          $nofu = $cmdline -replace '/FU"[^"]*"\s*', ''
-          cmd /c "cl.exe $nofu 2>&1" | Select-Object -First 6
-          Write-Host "=== preprocess ==="
-          cmd /c "cl.exe /nologo /P /ZW /EHsc /std:c++17 /Isrc /Fi$env:RUNNER_TEMP\md5.i src\Core\Md5.cpp 2>&1" | Select-Object -First 3
-          if (Test-Path "$env:RUNNER_TEMP\md5.i") {
-            Select-String -Path "$env:RUNNER_TEMP\md5.i" -Pattern '#define\s+(property|ref|sealed)\b' | ForEach-Object { $_.Line }
-            Select-String -Path "$env:RUNNER_TEMP\md5.i" -Pattern '^#line' | ForEach-Object { $_.Line } | Select-Object -Unique | Select-Object -First 40
+          $tokens = [regex]::Matches($cmdline, '/FU"[^"]*"|"[^"]*"|\S+') | ForEach-Object { $_.Value }
+          $fus = @($tokens | Where-Object { $_ -like '/FU*' })
+          $rest = @($tokens | Where-Object { $_ -notlike '/FU*' })
+          Write-Host "FU count: $($fus.Count)"
+          function Try-Compile($label, $flags) {
+            $out = cmd /c "cl.exe $flags 2>&1" | Out-String -Stream
+            $errs = @($out | Where-Object { $_ -match 'error' } | Select-Object -First 2)
+            if ($errs.Count -eq 0) { Write-Host "[$label] OK" } else { Write-Host "[$label] FAIL: $($errs -join ' || ')" }
+          }
+          $base = ($rest -join ' ')
+          Try-Compile 'all flags + all FU' ($base + ' ' + ($fus -join ' '))
+          Try-Compile 'all flags + platform.winmd only' ($base + ' ' + $fus[0])
+          for ($i = 1; $i -lt $fus.Count; $i++) {
+            Try-Compile ("all flags + platform + FU#" + $i) ($base + ' ' + $fus[0] + ' ' + $fus[$i])
+          }
+          # remove one non-FU flag at a time
+          for ($i = 0; $i -lt $rest.Count; $i++) {
+            if ($rest[$i] -like '*.CPP' -or $rest[$i] -like '*.cpp') { continue }
+            $sub = @(); for ($j = 0; $j -lt $rest.Count; $j++) { if ($j -ne $i) { $sub += $rest[$j] } }
+            Try-Compile ("all FU, without " + $rest[$i]) (($sub -join ' ') + ' ' + ($fus -join ' '))
           }
 
       - name: Setup MSBuild
