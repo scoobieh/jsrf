@@ -46,25 +46,25 @@ jobs:
           $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
           $vs = & $vswhere -latest -products * -property installationPath | Select-Object -First 1
           $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvarsall.bat'
-          $msb = Join-Path $vs 'MSBuild\Current\Bin\MSBuild.exe'
-          $cl = Join-Path $vs 'VC\Tools\MSVC\14.44.35207\bin\Hostx64\x64\cl.exe'
-          $vcc = Join-Path $vs 'VC\Tools\MSVC\14.44.35207\include\vccorlib.h'
-          Write-Host "=== vccorlib.h 1415-1445 ==="
-          $lines = Get-Content $vcc
-          for ($i = 1414; $i -lt 1445; $i++) { "{0}: {1}" -f ($i+1), $lines[$i] }
-          Write-Host "=== vccorlib #includes ==="
-          $lines | Select-String '#include' | ForEach-Object { $_.Line.Trim() }
-          cmd /c "`"$vcvars`" x64 uwp && `"$msb`" JsrfUwp.vcxproj /nologo /p:Configuration=Release /p:Platform=x64 /v:diag 2>&1" > diagbuild.txt
-          Write-Host "=== INCLUDE / winmd env in msbuild ==="
-          Select-String -Path diagbuild.txt -Pattern 'INCLUDE|LIBPATH|LIB=' -CaseSensitive | Select-Object -First 12 | ForEach-Object { $_.Line.Trim().Substring(0, [Math]::Min(1500, $_.Line.Trim().Length)) }
-          Write-Host "=== preprocess Md5 with project-like includes ==="
-          cmd /c "`"$vcvars`" x64 uwp && `"$cl`" /nologo /P /ZW /EHsc /std:c++17 /I. /Isrc /Fi$env:RUNNER_TEMP\md5.i src\Core\Md5.cpp 2>&1" | Select-Object -First 3
+          cmd /c "`"$vcvars`" x64 uwp && set" | Where-Object { $_ -match '^(INCLUDE|LIB|LIBPATH|PATH)=' } | ForEach-Object { $n,$v = $_ -split '=',2; Set-Item -Path "env:$n" -Value $v }
+          ./scripts/Package-Uwp.ps1 -Configuration Release -OutputDir AppPackages 2>&1 | Out-Null
+          Write-Host "=== CL.command.1.tlog ==="
+          $t = Get-Content '.obj\x64\Release\JsrfUwp.tlog\CL.command.1.tlog' -Encoding Unicode
+          $t | ForEach-Object { ($_ -replace '/FU"[^"]*"\s*', '') }
+          Write-Host "=== FU entries ==="
+          ($t | Select-String -Pattern '/FU"[^"]*"' -AllMatches | ForEach-Object { $_.Matches } | ForEach-Object { $_.Value }) | Select-Object -Unique
+          Write-Host "=== replay tlog command ==="
+          $cmdline = ($t | Where-Object { $_ -match '^/' } | Select-Object -First 1)
+          cmd /c "cl.exe $cmdline 2>&1" | Select-Object -First 6
+          Write-Host "=== replay tlog command without /FU ==="
+          $nofu = $cmdline -replace '/FU"[^"]*"\s*', ''
+          cmd /c "cl.exe $nofu 2>&1" | Select-Object -First 6
+          Write-Host "=== preprocess ==="
+          cmd /c "cl.exe /nologo /P /ZW /EHsc /std:c++17 /Isrc /Fi$env:RUNNER_TEMP\md5.i src\Core\Md5.cpp 2>&1" | Select-Object -First 3
           if (Test-Path "$env:RUNNER_TEMP\md5.i") {
-            Select-String -Path "$env:RUNNER_TEMP\md5.i" -Pattern '^#define (property|ref|sealed|partial|value|interface|event|generic)\b' | ForEach-Object { $_.Line }
-            Select-String -Path "$env:RUNNER_TEMP\md5.i" -Pattern '^#line .*vccorlib' | Select-Object -First 3 | ForEach-Object { $_.Line }
+            Select-String -Path "$env:RUNNER_TEMP\md5.i" -Pattern '#define\s+(property|ref|sealed)\b' | ForEach-Object { $_.Line }
+            Select-String -Path "$env:RUNNER_TEMP\md5.i" -Pattern '^#line' | ForEach-Object { $_.Line } | Select-Object -Unique | Select-Object -First 40
           }
-          Write-Host "=== files in Generated Files and .obj ==="
-          Get-ChildItem -Recurse -File 'Generated Files', '.obj' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
 
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
