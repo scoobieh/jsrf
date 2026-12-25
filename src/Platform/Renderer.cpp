@@ -97,7 +97,9 @@ void Renderer::CreateDeviceResources() {
     D2D1_FACTORY_OPTIONS options{};
     CheckHr(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, __uuidof(ID2D1Factory1), &options,
                               reinterpret_cast<void**>(m_d2dFactory.GetAddressOf())));
-    CheckHr(m_d2dFactory->CreateDevice(m_device.Get(), &m_d2dDevice));
+    ComPtr<IDXGIDevice> dxgiDevice;
+    CheckHr(m_device.As(&dxgiDevice));
+    CheckHr(m_d2dFactory->CreateDevice(dxgiDevice.Get(), &m_d2dDevice));
     CheckHr(m_d2dDevice->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &m_d2d));
     CheckHr(m_d2d->CreateSolidColorBrush(kWhite, &m_ink));
     CheckHr(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
@@ -165,7 +167,7 @@ void Renderer::Trim() {
 void Renderer::Panel(float x, float y, float width, float height) {
     const auto rect = D2D1::RectF(x, y, x + width, y + height);
     m_ink->SetColor(kPanel);
-    m_d2d->FillRoundedRect(D2D1::RoundedRect(rect, 14.0f, 14.0f), m_ink.Get());
+    m_d2d->FillRoundedRectangle(D2D1::RoundedRect(rect, 14.0f, 14.0f), m_ink.Get());
 }
 
 void Renderer::Text(const std::wstring& text, float x, float y, float width, float height,
@@ -179,52 +181,52 @@ void Renderer::Text(const std::wstring& text, float x, float y, float width, flo
 }
 
 void Renderer::DrawHeader(const UiSnapshot& snapshot) {
-    Text(L"JSRF  /  XBOX UWP", 80, 48, 1000, 32, m_small, kAccent);
-    Text(L"Port foundation", 76, 88, 1300, 88, m_title, kWhite);
-    Text(L"Native shell prepared. Gameplay has not been ported.", 80, 180, 1500, 42, m_body, kMuted);
+    Text(L"JSRF  /  XBOX UWP", 80, 48, 1000, 32, m_small.Get(), kAccent);
+    Text(L"Port foundation", 76, 88, 1300, 88, m_title.Get(), kWhite);
+    Text(L"Native shell prepared. Gameplay has not been ported.", 80, 180, 1500, 42, m_body.Get(), kMuted);
     std::wostringstream stats;
     stats << snapshot.width << L" x " << snapshot.height << L"  |  " << std::fixed << std::setprecision(0)
           << snapshot.framesPerSecond << L" FPS";
-    Text(stats.str(), 1460, 60, 380, 34, m_small, kMuted);
-    Text(L"x64  /  DirectX 11", 1460, 96, 380, 34, m_small, kMuted);
+    Text(stats.str(), 1460, 60, 380, 34, m_small.Get(), kMuted);
+    Text(L"x64  /  DirectX 11", 1460, 96, 380, 34, m_small.Get(), kMuted);
     constexpr std::array<Page, 4> pages{Page::Overview, Page::Assets, Page::Input, Page::Roadmap};
     for (std::size_t i = 0; i < pages.size(); ++i) {
         const float x = 80.0f + static_cast<float>(i) * 330.0f;
         const bool active = pages[i] == snapshot.page;
         if (active) {
             m_ink->SetColor(kPanelLight);
-            m_d2d->FillRoundedRect(D2D1::RoundedRect(D2D1::RectF(x, 248, x + 308, 300), 8, 8), m_ink.Get());
+            m_d2d->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(x, 248, x + 308, 300), 8, 8), m_ink.Get());
             m_ink->SetColor(kAccent);
             m_d2d->FillRectangle(D2D1::RectF(x + 16, 294, x + 292, 298), m_ink.Get());
         }
         std::wstring label = std::to_wstring(i + 1) + L"   ";
         const std::string name = PageName(pages[i]);
         label.append(name.begin(), name.end());
-        Text(label, x + 18, 257, 278, 34, m_small, active ? kWhite : kMuted);
+        Text(label, x + 18, 257, 278, 34, m_small.Get(), active ? kWhite : kMuted);
     }
     Text(L"A  Rescan assets     X / D-pad  Change screen     Y  Details     B  Back",
-         80, 988, 1700, 38, m_small, kMuted);
+         80, 988, 1700, 38, m_small.Get(), kMuted);
     if (!snapshot.lastError.empty())
-        Text(snapshot.lastError, 80, 936, 1740, 42, m_small, kRed);
+        Text(snapshot.lastError, 80, 936, 1740, 42, m_small.Get(), kRed);
     else if (snapshot.details && snapshot.page != Page::Assets)
         Text(L"Reference snapshot 09ccc65. No original executable, disc assets, or upstream XBE patch is linked into this app.",
-             80, 936, 1740, 42, m_small, kAccent);
+             80, 936, 1740, 42, m_small.Get(), kAccent);
 }
 
 void Renderer::DrawOverview(const UiSnapshot& snapshot) {
     Panel(80, 328, 1080, 574);
-    Text(L"An honest starting point", 116, 360, 1000, 48, m_heading, kWhite);
+    Text(L"An honest starting point", 116, 360, 1000, 48, m_heading.Get(), kWhite);
     Text(L"The upstream repository patches an original Xbox executable. It is not a standalone source port.",
-         116, 430, 990, 92, m_body, kMuted);
+         116, 430, 990, 92, m_body.Get(), kMuted);
     Text(L"This project supplies the Xbox-compatible application shell and a place to add replacement subsystems.",
-         116, 540, 990, 92, m_body, kMuted);
-    Text(L"Upstream reference", 116, 674, 470, 34, m_small, kAccent);
-    Text(L"dplewis/jsrf  @  09ccc65", 116, 716, 960, 42, m_mono, kWhite);
+         116, 540, 990, 92, m_body.Get(), kMuted);
+    Text(L"Upstream reference", 116, 674, 470, 34, m_small.Get(), kAccent);
+    Text(L"dplewis/jsrf  @  09ccc65", 116, 716, 960, 42, m_mono.Get(), kWhite);
     Text(L"Two game translation units. Seven known symbols.\nThe original game loop still calls original Xbox code.",
-         116, 782, 970, 86, m_body, kMuted);
+         116, 782, 970, 86, m_body.Get(), kMuted);
 
     Panel(1190, 328, 650, 574);
-    Text(L"BUILD CONTENTS", 1226, 360, 570, 36, m_small, kAccent);
+    Text(L"BUILD CONTENTS", 1226, 360, 570, 36, m_small.Get(), kAccent);
     const std::array<std::pair<const wchar_t*, const wchar_t*>, 5> rows{{
         {L"UWP application shell", L"Prepared"},
         {L"Renderer + controller input", L"Prepared"},
@@ -234,8 +236,8 @@ void Renderer::DrawOverview(const UiSnapshot& snapshot) {
     }};
     for (std::size_t i = 0; i < rows.size(); ++i) {
         const float y = 430.0f + static_cast<float>(i) * 84.0f;
-        Text(rows[i].first, 1226, y, 570, 34, m_body, kWhite);
-        Text(rows[i].second, 1226, y + 36, 570, 30, m_small, i < 3 ? kGreen : kAccent);
+        Text(rows[i].first, 1226, y, 570, 34, m_body.Get(), kWhite);
+        Text(rows[i].second, 1226, y + 36, 570, 30, m_small.Get(), i < 3 ? kGreen : kAccent);
     }
     (void)snapshot;
 }
@@ -243,41 +245,41 @@ void Renderer::DrawOverview(const UiSnapshot& snapshot) {
 void Renderer::DrawAssets(const UiSnapshot& snapshot) {
     const auto& assets = snapshot.assets;
     Panel(80, 328, 1080, 574);
-    Text(L"Original executable + asset manifest", 116, 360, 990, 46, m_heading, kWhite);
+    Text(L"Original executable + asset manifest", 116, 360, 990, 46, m_heading.Get(), kWhite);
     const bool match = assets.executable == ExecutableState::Match;
-    Text(ToWide(DescribeExecutable(assets.executable)), 116, 420, 990, 44, m_body, match ? kGreen : kAccent);
-    Text(L"Expected MD5 (US release)", 116, 474, 980, 28, m_small, kMuted);
-    Text(ToWide(kExpectedExecutableMd5), 116, 506, 990, 36, m_mono, kWhite);
-    Text(L"Observed MD5", 116, 552, 980, 28, m_small, kMuted);
+    Text(ToWide(DescribeExecutable(assets.executable)), 116, 420, 990, 44, m_body.Get(), match ? kGreen : kAccent);
+    Text(L"Expected MD5 (US release)", 116, 474, 980, 28, m_small.Get(), kMuted);
+    Text(ToWide(kExpectedExecutableMd5), 116, 506, 990, 36, m_mono.Get(), kWhite);
+    Text(L"Observed MD5", 116, 552, 980, 28, m_small.Get(), kMuted);
     const auto digest = assets.observedMd5.empty() ? std::string("Not available") : assets.observedMd5;
-    Text(ToWide(digest), 116, 584, 990, 36, m_mono, assets.observedMd5.empty() ? kMuted : kWhite);
-    Text(L"Size: " + BytesText(assets.executableBytes), 116, 632, 980, 34, m_body, kMuted);
+    Text(ToWide(digest), 116, 584, 990, 36, m_mono.Get(), assets.observedMd5.empty() ? kMuted : kWhite);
+    Text(L"Size: " + BytesText(assets.executableBytes), 116, 632, 980, 34, m_body.Get(), kMuted);
 
     const bool manifestOk = assets.manifest == ManifestState::Valid;
     std::wstring manifestLine = ToWide(DescribeManifest(assets.manifest));
     if (assets.manifestEntries != 0)
         manifestLine += L"  (" + std::to_wstring(assets.manifestValidated) + L"/" + std::to_wstring(assets.manifestEntries) + L" matched)";
-    Text(manifestLine, 116, 680, 980, 38, m_body, manifestOk ? kGreen : kAccent);
+    Text(manifestLine, 116, 680, 980, 38, m_body.Get(), manifestOk ? kGreen : kAccent);
     Text(L"Missing: " + std::to_wstring(assets.manifestMissing) +
          L"   Mismatch: " + std::to_wstring(assets.manifestMismatch) +
          L"   Errors: " + std::to_wstring(assets.manifestErrors),
-         116, 724, 980, 34, m_small, kMuted);
+         116, 724, 980, 34, m_small.Get(), kMuted);
     const auto manifestMessage = assets.manifestMessage.empty() ? std::string("Optional manifest validation is available.") : assets.manifestMessage;
-    Text(ToWide(manifestMessage), 116, 768, 980, 70, m_small, manifestOk ? kGreen : kMuted);
+    Text(ToWide(manifestMessage), 116, 768, 980, 70, m_small.Get(), manifestOk ? kGreen : kMuted);
     const auto message = assets.message.empty() ? std::string("Press A to start a scan.") : assets.message;
-    Text(ToWide(message), 116, 846, 980, 48, m_small, kAccent);
+    Text(ToWide(message), 116, 846, 980, 48, m_small.Get(), kAccent);
 
     Panel(1190, 328, 650, 574);
-    Text(L"BRING YOUR OWN FILES", 1226, 360, 570, 38, m_small, kAccent);
-    Text(L"1. Deploy and launch this app once.", 1226, 428, 570, 70, m_body, kWhite);
+    Text(L"BRING YOUR OWN FILES", 1226, 360, 570, 38, m_small.Get(), kAccent);
+    Text(L"1. Deploy and launch this app once.", 1226, 428, 570, 70, m_body.Get(), kWhite);
     Text(L"2. Use Xbox Device Portal to place base.xbe in this app's LocalState\\Game folder.",
-         1226, 510, 570, 112, m_body, kMuted);
+         1226, 510, 570, 112, m_body.Get(), kMuted);
     Text(L"3. Optional: add assets.manifest plus the files it lists, preserving relative paths.",
-         1226, 642, 570, 112, m_body, kWhite);
+         1226, 642, 570, 112, m_body.Get(), kWhite);
     Text(L"Press A to rescan. Validation checks identity and listed file hashes only; it does not load or run game code.",
-         1226, 782, 570, 104, m_small, kAccent);
+         1226, 782, 570, 104, m_small.Get(), kAccent);
     if (snapshot.details)
-        Text(L"Folder: " + snapshot.assetPath, 80, 912, 1740, 56, m_small, kMuted);
+        Text(L"Folder: " + snapshot.assetPath, 80, 912, 1740, 56, m_small.Get(), kMuted);
 }
 
 void Renderer::DrawStick(float centerX, float centerY, const Stick& stick) {
@@ -294,11 +296,11 @@ void Renderer::DrawStick(float centerX, float centerY, const Stick& stick) {
 void Renderer::DrawInput(const UiSnapshot& snapshot) {
     const auto& pad = snapshot.gamepad;
     Panel(80, 328, 1000, 574);
-    Text(L"Controller 1", 116, 360, 900, 46, m_heading, kWhite);
+    Text(L"Controller 1", 116, 360, 900, 46, m_heading.Get(), kWhite);
     Text(pad.connected ? L"Connected - move the sticks or press a button" : L"No controller detected - connect a gamepad",
-         116, 426, 910, 68, m_body, pad.connected ? kGreen : kAccent);
-    Text(L"Button mask", 116, 518, 420, 32, m_small, kMuted);
-    Text(Hex32(pad.buttons), 116, 556, 850, 42, m_mono, kWhite);
+         116, 426, 910, 68, m_body.Get(), pad.connected ? kGreen : kAccent);
+    Text(L"Button mask", 116, 518, 420, 32, m_small.Get(), kMuted);
+    Text(Hex32(pad.buttons), 116, 556, 850, 42, m_mono.Get(), kWhite);
     const std::array<std::pair<const wchar_t*, std::uint32_t>, 8> labels{{
         {L"A", buttons::A}, {L"B", buttons::B}, {L"X", buttons::X}, {L"Y", buttons::Y},
         {L"LB", buttons::LeftShoulder}, {L"RB", buttons::RightShoulder}, {L"VIEW", buttons::View}, {L"MENU", buttons::Menu}
@@ -306,28 +308,28 @@ void Renderer::DrawInput(const UiSnapshot& snapshot) {
     for (std::size_t i = 0; i < labels.size(); ++i) {
         const float x = 116.0f + static_cast<float>(i) * 112.0f;
         m_ink->SetColor((pad.buttons & labels[i].second) ? kAccent : kPanelLight);
-        m_d2d->FillRoundedRect(D2D1::RoundedRect(D2D1::RectF(x, 642, x + 98, 706), 8, 8), m_ink.Get());
-        Text(labels[i].first, x + 12, 660, 80, 32, m_small, (pad.buttons & labels[i].second) ? kBackground : kMuted);
+        m_d2d->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(x, 642, x + 98, 706), 8, 8), m_ink.Get());
+        Text(labels[i].first, x + 12, 660, 80, 32, m_small.Get(), (pad.buttons & labels[i].second) ? kBackground : kMuted);
     }
-    Text(L"Left trigger   " + FloatText(pad.leftTrigger), 116, 760, 420, 38, m_body, kMuted);
-    Text(L"Right trigger  " + FloatText(pad.rightTrigger), 570, 760, 440, 38, m_body, kMuted);
+    Text(L"Left trigger   " + FloatText(pad.leftTrigger), 116, 760, 420, 38, m_body.Get(), kMuted);
+    Text(L"Right trigger  " + FloatText(pad.rightTrigger), 570, 760, 440, 38, m_body.Get(), kMuted);
     Text(L"Radial deadzone: 20%. Input is shown here; no player or game simulation is connected.",
-         116, 834, 900, 60, m_small, kMuted);
+         116, 834, 900, 60, m_small.Get(), kMuted);
 
     Panel(1110, 328, 730, 574);
-    Text(L"LEFT STICK", 1170, 366, 280, 34, m_small, kAccent);
-    Text(L"RIGHT STICK", 1500, 366, 300, 34, m_small, kAccent);
+    Text(L"LEFT STICK", 1170, 366, 280, 34, m_small.Get(), kAccent);
+    Text(L"RIGHT STICK", 1500, 366, 300, 34, m_small.Get(), kAccent);
     DrawStick(1290, 566, pad.left);
     DrawStick(1650, 566, pad.right);
-    Text(L"X " + FloatText(pad.left.x) + L"   Y " + FloatText(pad.left.y), 1150, 718, 310, 40, m_mono, kWhite);
-    Text(L"X " + FloatText(pad.right.x) + L"   Y " + FloatText(pad.right.y), 1500, 718, 310, 40, m_mono, kWhite);
+    Text(L"X " + FloatText(pad.left.x) + L"   Y " + FloatText(pad.left.y), 1150, 718, 310, 40, m_mono.Get(), kWhite);
+    Text(L"X " + FloatText(pad.right.x) + L"   Y " + FloatText(pad.right.y), 1500, 718, 310, 40, m_mono.Get(), kWhite);
     Text(L"Keyboard on PC: Enter = rescan, Tab = next, Shift+Tab = previous, D = details.",
-         1150, 810, 640, 80, m_small, kMuted);
+         1150, 810, 640, 80, m_small.Get(), kMuted);
 }
 
 void Renderer::DrawRoadmap(const UiSnapshot& snapshot) {
     Panel(80, 328, 1760, 574);
-    Text(L"What must be replaced before gameplay", 116, 360, 1650, 48, m_heading, kWhite);
+    Text(L"What must be replaced before gameplay", 116, 360, 1650, 48, m_heading.Get(), kWhite);
     const std::array<std::pair<const wchar_t*, const wchar_t*>, 4> rows{{
         {L"01  GAME LOGIC", L"Continue decompilation and remove calls into fixed original-Xbox addresses."},
         {L"02  GRAPHICS", L"Translate original Direct3D 8 / push-buffer rendering to a native UWP backend."},
@@ -336,8 +338,8 @@ void Renderer::DrawRoadmap(const UiSnapshot& snapshot) {
     }};
     for (std::size_t i = 0; i < rows.size(); ++i) {
         const float y = 446.0f + static_cast<float>(i) * 106.0f;
-        Text(rows[i].first, 116, y, 360, 38, m_small, kAccent);
-        Text(rows[i].second, 500, y - 4, 1280, 76, m_body, kWhite);
+        Text(rows[i].first, 116, y, 360, 38, m_small.Get(), kAccent);
+        Text(rows[i].second, 500, y - 4, 1280, 76, m_body.Get(), kWhite);
     }
     (void)snapshot;
 }
