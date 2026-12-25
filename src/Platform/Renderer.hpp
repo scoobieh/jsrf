@@ -23,7 +23,7 @@ public:
     void Trim();
     void Release();
 private:
-    using Microsoft::WRL::ComPtr;
+    template <typename T> using ComPtr = Microsoft::WRL::ComPtr<T>;
     void CreateDeviceResources();
     void CreateSizeResources();
     void ReleaseSizeResources();

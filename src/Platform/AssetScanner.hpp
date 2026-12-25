@@ -13,13 +13,13 @@
 // Polling completed async operations avoids blocking the renderer or capturing
 // a raw App pointer in a continuation that could outlive the view.
 ref class AssetScanner sealed {
-public:
+internal:
     AssetScanner();
     void Start();
     void Tick();
     void Cancel();
-    const jsrf::port::AssetReport& Report() const { return m_report; }
-    Platform::String^ Path() const { return m_root ? m_root->Path : ref new Platform::String(L"LocalState\\Game"); }
+    const jsrf::port::AssetReport& Report() { return m_report; }
+    Platform::String^ Path() { return m_root ? m_root->Path : ref new Platform::String(L"LocalState\\Game"); }
 private:
     enum class Phase {
         Idle, CreateFolder, ListRoot, FindExecutable, OpenExecutable, ReadExecutable,
@@ -35,7 +35,7 @@ private:
     void AdvanceAsset();
     void CompleteScan();
     void FailAsset(const std::string& message);
-    bool IsAssetPhase() const noexcept;
+    bool IsAssetPhase();
 
     Phase m_phase = Phase::Idle;
     Windows::Storage::StorageFolder^ m_root;
@@ -44,7 +44,7 @@ private:
     Windows::Foundation::IAsyncOperation<Windows::Storage::StorageFolder^>^ m_folderOperation;
     Windows::Foundation::IAsyncOperation<Windows::Storage::IStorageItem^>^ m_findOperation;
     Windows::Foundation::IAsyncOperation<Windows::Storage::Streams::IInputStream^>^ m_openOperation;
-    Windows::Foundation::IAsyncOperation<Windows::Storage::Streams::IBuffer^>^ m_readOperation;
+    Windows::Foundation::IAsyncOperationWithProgress<Windows::Storage::Streams::IBuffer^, unsigned int>^ m_readOperation;
     Windows::Storage::StorageFolder^ m_currentFolder;
     Windows::Storage::Streams::IInputStream^ m_stream;
     Windows::Storage::Streams::Buffer^ m_buffer;

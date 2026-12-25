@@ -95,7 +95,8 @@ void Renderer::CreateDeviceResources() {
 #endif
     CheckHr(hr);
     D2D1_FACTORY_OPTIONS options{};
-    CheckHr(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, IID_PPV_ARGS(&m_d2dFactory), &options));
+    CheckHr(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, __uuidof(ID2D1Factory1), &options,
+                              reinterpret_cast<void**>(m_d2dFactory.GetAddressOf())));
     CheckHr(m_d2dFactory->CreateDevice(m_device.Get(), &m_d2dDevice));
     CheckHr(m_d2dDevice->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &m_d2d));
     CheckHr(m_d2d->CreateSolidColorBrush(kWhite, &m_ink));

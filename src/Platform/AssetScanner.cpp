@@ -28,11 +28,11 @@ std::vector<std::string> SplitPath(const std::string& path) {
 
 AssetScanner::AssetScanner() : m_buffer(ref new Buffer(kChunkBytes)) {}
 
-bool AssetScanner::Ready(IAsyncInfo^ operation) {
+bool AssetScanner::Ready(Windows::Foundation::IAsyncInfo^ operation) {
     if (!operation) throw ref new COMException(E_UNEXPECTED);
     const auto status = operation->Status;
-    if (status == AsyncStatus::Started) return false;
-    if (status == AsyncStatus::Canceled) throw ref new COMException(E_ABORT);
+    if (status == Windows::Foundation::AsyncStatus::Started) return false;
+    if (status == Windows::Foundation::AsyncStatus::Canceled) throw ref new COMException(E_ABORT);
     return true;
 }
 
@@ -56,14 +56,14 @@ void AssetScanner::Fail(const std::string& message) {
     m_report.message = message;
 }
 
-bool AssetScanner::IsAssetPhase() const noexcept {
+bool AssetScanner::IsAssetPhase() {
     return m_phase == Phase::ResolveAssetFolder || m_phase == Phase::FindAsset ||
            m_phase == Phase::OpenAsset || m_phase == Phase::ReadAsset;
 }
 
 void AssetScanner::Cancel() {
     if (m_report.state != ScanState::Running) return;
-    IAsyncInfo^ active = nullptr;
+    Windows::Foundation::IAsyncInfo^ active = nullptr;
     switch (m_phase) {
         case Phase::CreateFolder: active = m_createOperation; break;
         case Phase::ListRoot: active = m_itemsOperation; break;
@@ -79,7 +79,7 @@ void AssetScanner::Cancel() {
         case Phase::ResolveAssetFolder: active = m_folderOperation; break;
         default: break;
     }
-    if (active && active->Status == AsyncStatus::Started) active->Cancel();
+    if (active && active->Status == Windows::Foundation::AsyncStatus::Started) active->Cancel();
     CloseStream();
     m_phase = Phase::Idle;
     m_report.state = ScanState::NotStarted;

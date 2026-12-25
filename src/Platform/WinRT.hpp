@@ -10,14 +10,6 @@
 #include <collection.h>
 #include <ppltasks.h>
 #include <Windows.h>
-#include <Windows.ApplicationModel.h>
-#include <Windows.ApplicationModel.Core.h>
-#include <Windows.ApplicationModel.Activation.h>
-#include <Windows.Foundation.h>
-#include <Windows.Gaming.Input.h>
-#include <Windows.Graphics.Display.h>
-#include <Windows.Storage.h>
-#include <Windows.Storage.Streams.h>
-#include <Windows.System.h>
-#include <Windows.UI.Core.h>
-#include <Windows.UI.Input.h>
+// C++/CX gets Windows Runtime types from metadata (/ZW + /FU). Do not include the
+// ABI Windows.*.h headers here: they redeclare IAsyncInfo/AsyncStatus globally and
+// make the projected names ambiguous.
