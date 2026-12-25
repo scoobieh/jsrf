@@ -27,12 +27,17 @@ jobs:
           $installPath = & $vswhere -latest -products * -property installationPath | Select-Object -First 1
           if (-not $installPath) { throw 'Visual Studio not found on runner.' }
           $installer = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\setup.exe'
-          & $installer modify --installPath $installPath `
-            --add Microsoft.VisualStudio.ComponentGroup.UWP.VC `
-            --add Microsoft.VisualStudio.ComponentGroup.UWP.Support `
-            --add Microsoft.VisualStudio.Component.Windows10SDK.19041 `
-            --quiet --norestart --wait
-          if ($LASTEXITCODE -notin @(0, 3010)) { throw "VS installer failed: $LASTEXITCODE" }
+          # The installed setup.exe does not accept --wait (bootstrapper-only option);
+          # Start-Process -Wait blocks until the modify operation finishes instead.
+          $installerArgs = @(
+            'modify', '--installPath', "`"$installPath`"",
+            '--add', 'Microsoft.VisualStudio.ComponentGroup.UWP.VC',
+            '--add', 'Microsoft.VisualStudio.ComponentGroup.UWP.Support',
+            '--add', 'Microsoft.VisualStudio.Component.Windows10SDK.19041',
+            '--quiet', '--norestart'
+          )
+          $proc = Start-Process -FilePath $installer -ArgumentList $installerArgs -Wait -PassThru
+          if ($proc.ExitCode -notin @(0, 3010)) { throw "VS installer failed: $($proc.ExitCode)" }
 
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
