@@ -54,3 +54,37 @@ jobs:
           name: jsrf-uwp-unsigned-x64
           path: AppPackages/**
           if-no-files-found: error
+
+      - name: Sign package with temporary dev certificate (CN=JSRF-Dev)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Throwaway cert per run; the publisher must match Package.appxmanifest (CN=JSRF-Dev).
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=JSRF-Dev' -CertStoreLocation Cert:\CurrentUser\My -KeyUsage DigitalSignature -NotAfter (Get-Date).AddYears(1)
+          Copy-Item -Recurse AppPackages SignedPackages
+          $sdkBin = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
+          $signtool = Get-ChildItem -Path $sdkBin -Directory | Where-Object { $_.Name -match '^10\.' } |
+            Sort-Object { [version]$_.Name } -Descending |
+            ForEach-Object { Join-Path $_.FullName 'x64\signtool.exe' } | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $signtool) { throw 'signtool.exe not found' }
+          $packages = @(Get-ChildItem SignedPackages -Recurse -File -Include *.appx,*.msix | Where-Object { $_.FullName -notmatch '\\Dependencies\\' })
+          if ($packages.Count -eq 0) { throw 'No app package to sign' }
+          foreach ($p in $packages) {
+            & $signtool sign /fd SHA256 /sha1 $cert.Thumbprint $p.FullName
+            if ($LASTEXITCODE -ne 0) { throw "signtool failed for $($p.Name)" }
+            $sig = Get-AuthenticodeSignature $p.FullName
+            # Self-signed root is not trusted on the runner (UnknownError is expected); require a signer and no hash mismatch.
+            if (-not $sig.SignerCertificate) { throw "$($p.Name) is not signed" }
+            if ($sig.Status -eq 'HashMismatch') { throw "$($p.Name) signature hash mismatch" }
+            if ($sig.SignerCertificate.Subject -ne 'CN=JSRF-Dev') { throw "Unexpected signer: $($sig.SignerCertificate.Subject)" }
+            Write-Host "Signed $($p.Name): subject=$($sig.SignerCertificate.Subject) status=$($sig.Status) thumbprint=$($sig.SignerCertificate.Thumbprint)"
+          }
+          Export-Certificate -Cert $cert -FilePath SignedPackages\JSRF-Dev.cer | Out-Null
+          Remove-Item -Path "Cert:\CurrentUser\My\$($cert.Thumbprint)"
+
+      - name: Upload dev-signed package
+        uses: actions/upload-artifact@v4
+        with:
+          name: jsrf-uwp-dev-signed-x64
+          path: SignedPackages/**
+          if-no-files-found: error
