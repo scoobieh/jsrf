@@ -12,6 +12,16 @@
 #include <string>
 #include <vector>
 
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 namespace fs = std::filesystem;
 using namespace jsrf::port;
 namespace {
@@ -59,6 +69,12 @@ bool HasSymlinkComponent(const fs::path& root, const std::string& relative) {
         const auto status = fs::symlink_status(current, ec);
         if (ec) return false; // Missing path is reported later as missing.
         if (fs::is_symlink(status)) return true;
+#ifdef _WIN32
+        // Some Windows toolchains (e.g. MinGW libstdc++) do not report symlinks or
+        // junctions through std::filesystem; treat any reparse point as unsafe.
+        const DWORD attributes = GetFileAttributesW(current.wstring().c_str());
+        if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) return true;
+#endif
     }
     return false;
 }

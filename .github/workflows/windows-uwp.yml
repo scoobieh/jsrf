@@ -16,6 +16,8 @@ jobs:
       - name: Run portable tests
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           python tools/run_core_tests.py
           python tools/run_asset_validator_tests.py
           python tools/validate_project.py
@@ -38,39 +40,6 @@ jobs:
           )
           $proc = Start-Process -FilePath $installer -ArgumentList $installerArgs -Wait -PassThru
           if ($proc.ExitCode -notin @(0, 3010)) { throw "VS installer failed: $($proc.ExitCode)" }
-
-      - name: Diagnose C++/CX toolsets
-        shell: pwsh
-        continue-on-error: true
-        run: |
-          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-          $vs = & $vswhere -latest -products * -property installationPath | Select-Object -First 1
-          $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvarsall.bat'
-          cmd /c "`"$vcvars`" x64 uwp && set" | Where-Object { $_ -match '^(INCLUDE|LIB|LIBPATH|PATH)=' } | ForEach-Object { $n,$v = $_ -split '=',2; Set-Item -Path "env:$n" -Value $v }
-          ./scripts/Package-Uwp.ps1 -Configuration Release -OutputDir AppPackages 2>&1 | Out-Null
-          $t = Get-Content '.obj\x64\Release\JsrfUwp.tlog\CL.command.1.tlog' -Encoding Unicode
-          $cmdline = ($t | Where-Object { $_ -match '^/' } | Select-Object -First 1)
-          $tokens = [regex]::Matches($cmdline, '/FU"[^"]*"|"[^"]*"|\S+') | ForEach-Object { $_.Value }
-          $fus = @($tokens | Where-Object { $_ -like '/FU*' })
-          $rest = @($tokens | Where-Object { $_ -notlike '/FU*' })
-          Write-Host "FU count: $($fus.Count)"
-          function Try-Compile($label, $flags) {
-            $out = cmd /c "cl.exe $flags 2>&1" | Out-String -Stream
-            $errs = @($out | Where-Object { $_ -match 'error' } | Select-Object -First 2)
-            if ($errs.Count -eq 0) { Write-Host "[$label] OK" } else { Write-Host "[$label] FAIL: $($errs -join ' || ')" }
-          }
-          $base = ($rest -join ' ')
-          Try-Compile 'all flags + all FU' ($base + ' ' + ($fus -join ' '))
-          Try-Compile 'all flags + platform.winmd only' ($base + ' ' + $fus[0])
-          for ($i = 1; $i -lt $fus.Count; $i++) {
-            Try-Compile ("all flags + platform + FU#" + $i) ($base + ' ' + $fus[0] + ' ' + $fus[$i])
-          }
-          # remove one non-FU flag at a time
-          for ($i = 0; $i -lt $rest.Count; $i++) {
-            if ($rest[$i] -like '*.CPP' -or $rest[$i] -like '*.cpp') { continue }
-            $sub = @(); for ($j = 0; $j -lt $rest.Count; $j++) { if ($j -ne $i) { $sub += $rest[$j] } }
-            Try-Compile ("all FU, without " + $rest[$i]) (($sub -join ' ') + ' ' + ($fus -join ' '))
-          }
 
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
