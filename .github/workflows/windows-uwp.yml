@@ -39,6 +39,24 @@ jobs:
           $proc = Start-Process -FilePath $installer -ArgumentList $installerArgs -Wait -PassThru
           if ($proc.ExitCode -notin @(0, 3010)) { throw "VS installer failed: $($proc.ExitCode)" }
 
+      - name: Diagnose C++/CX toolsets
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vs = & $vswhere -latest -products * -property installationPath | Select-Object -First 1
+          Get-ChildItem (Join-Path $vs 'VC\Tools\MSVC') | Select-Object -ExpandProperty Name
+          $probe = Join-Path $env:RUNNER_TEMP 'cxprobe.cpp'
+          Set-Content -Path $probe -Value "#include <vccorlib.h>`nint main(){return 0;}"
+          foreach ($t in (Get-ChildItem (Join-Path $vs 'VC\Tools\MSVC') | Sort-Object Name)) {
+            $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvarsall.bat'
+            foreach ($std in @('/std:c++17', '/std:c++14')) {
+              Write-Host "=== toolset $($t.Name) $std ==="
+              $cmd = "`"$vcvars`" x64 uwp && `"$($t.FullName)\bin\Hostx64\x64\cl.exe`" /nologo /c /ZW /EHsc $std /Fo$env:RUNNER_TEMP\ `"$probe`" 2>&1"
+              cmd /c $cmd | Select-Object -First 12
+            }
+          }
+
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
 
