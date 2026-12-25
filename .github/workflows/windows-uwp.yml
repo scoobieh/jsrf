@@ -46,26 +46,14 @@ jobs:
           $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
           $vs = & $vswhere -latest -products * -property installationPath | Select-Object -First 1
           $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvarsall.bat'
-          cmd /c "`"$vcvars`" x64 uwp && set" | Where-Object { $_ -match '^(INCLUDE|LIB|PATH)=' } | ForEach-Object { $n,$v = $_ -split '=',2; Set-Item -Path "env:$n" -Value $v }
-          $log = & ./scripts/Package-Uwp.ps1 -Configuration Release -OutputDir AppPackages 2>&1 | Out-String -Stream
-          $clLine = $log | Where-Object { $_ -match 'CL\.exe' } | Select-Object -First 1
-          Write-Host "CL LINE: $clLine"
-          $args = ($clLine -replace '^\s*\S*CL\.exe\s+', '')
-          Write-Host "=== replay exact MSBuild command line ==="
-          cmd /c "cl.exe $args 2>&1" | Select-Object -First 8
-          Write-Host "exit=$LASTEXITCODE"
-          $noFu = ($args -replace '/FU"[^"]*"\s*', '')
-          Write-Host "=== replay without /FU ==="
-          cmd /c "cl.exe $noFu 2>&1" | Select-Object -First 8
-          Write-Host "exit=$LASTEXITCODE"
-          $one = ($noFu -replace 'src\\\S+\.cpp', '') + ' src\Core\Md5.cpp'
-          Write-Host "=== replay without /FU, Md5 only: $one ==="
-          cmd /c "cl.exe $one 2>&1" | Select-Object -First 8
-          Write-Host "exit=$LASTEXITCODE"
-          Write-Host "=== INCLUDE ==="
-          $env:INCLUDE
-          Write-Host "=== preprocess vccorlib via Md5 /P ==="
-          cmd /c "cl.exe /nologo /P /ZW /EHsc /std:c++17 /Fi$env:RUNNER_TEMP\md5.i src\Core\Md5.cpp 2>&1" | Select-Object -First 4
+          $msb = Join-Path $vs 'MSBuild\Current\Bin\MSBuild.exe'
+          Write-Host "=== msbuild /pp ==="
+          cmd /c "`"$vcvars`" x64 uwp && `"$msb`" JsrfUwp.vcxproj /nologo /p:Configuration=Release /p:Platform=x64 /pp:$env:RUNNER_TEMP\pp.xml 2>&1" | Select-Object -Last 3
+          $pp = Get-Content "$env:RUNNER_TEMP\pp.xml"
+          $pp | Select-String -Pattern '<IncludePath>|<AdditionalIncludeDirectories|<ForcedIncludeFiles|<CompileAsWinRT|<AdditionalOptions|<Undefine|<PreprocessorDefinitions|<DisableLanguageExtensions|<LanguageStandard|VCToolsInstallDir>|WindowsSdkDir>|TargetPlatformVersion>|<CLToolExe|<CLToolPath|Tracker|UseMultiToolTask|MultiProc' | ForEach-Object { $_.Line.Trim() } | Select-Object -Unique -First 60
+          Write-Host "=== tracked command: build with /v:diag, grep CL env and command ==="
+          cmd /c "`"$vcvars`" x64 uwp && `"$msb`" JsrfUwp.vcxproj /nologo /p:Configuration=Release /p:Platform=x64 /v:diag /clp:PerformanceSummary 2>&1" > diagbuild.txt
+          Select-String -Path diagbuild.txt -Pattern 'CL\.exe|cl\.exe|TRACKER|Tracker|environment|INCLUDE=|CommandLine|response|\.rsp|vccorlib' | Select-Object -First 40 | ForEach-Object { ($_.Line -replace '/FU"[^"]*"\s*', '').Trim().Substring(0, [Math]::Min(700, ($_.Line -replace '/FU"[^"]*"\s*', '').Trim().Length)) }
 
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
