@@ -45,17 +45,28 @@ jobs:
         run: |
           $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
           $vs = & $vswhere -latest -products * -property installationPath | Select-Object -First 1
-          Get-ChildItem (Join-Path $vs 'VC\Tools\MSVC') | Select-Object -ExpandProperty Name
-          $probe = Join-Path $env:RUNNER_TEMP 'cxprobe.cpp'
-          Set-Content -Path $probe -Value "#include <vccorlib.h>`nint main(){return 0;}"
-          foreach ($t in (Get-ChildItem (Join-Path $vs 'VC\Tools\MSVC') | Sort-Object Name)) {
-            $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvarsall.bat'
-            foreach ($std in @('/std:c++17', '/std:c++14')) {
-              Write-Host "=== toolset $($t.Name) $std ==="
-              $cmd = "`"$vcvars`" x64 uwp && `"$($t.FullName)\bin\Hostx64\x64\cl.exe`" /nologo /c /ZW /EHsc $std /Fo$env:RUNNER_TEMP\ `"$probe`" 2>&1"
-              cmd /c $cmd | Select-Object -First 12
-            }
+          $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvarsall.bat'
+          $cl = Join-Path $vs 'VC\Tools\MSVC\14.44.35207\bin\Hostx64\x64\cl.exe'
+          $variants = [ordered]@{
+            'baseline' = ''
+            'nostdlib' = '/ZW:nostdlib'
+            'permissive-' = '/permissive-'
+            'sdl' = '/sdl'
+            'projectI' = '/I. /I"Generated Files\\" /I.obj\x64\Release\'
+            'defs' = '/D NDEBUG /D _UNICODE /D UNICODE /D NOMINMAX /D WIN32_LEAN_AND_MEAN /D WINAPI_FAMILY=WINAPI_FAMILY_APP /D __WRL_NO_DEFAULT_LIB__'
+            'zc' = '/Zc:__cplusplus /bigobj /Zc:wchar_t'
+            'GL' = '/GL /O2'
           }
+          foreach ($k in $variants.Keys) {
+            Write-Host "=== Md5.cpp $k : $($variants[$k]) ==="
+            cmd /c "`"$vcvars`" x64 uwp && `"$cl`" /nologo /c /ZW /EHsc /std:c++17 $($variants[$k]) /Fo$env:RUNNER_TEMP\ src\Core\Md5.cpp 2>&1" | Select-Object -First 6
+            Write-Host "exit=$LASTEXITCODE"
+          }
+          Write-Host "=== env CL/INCLUDE ==="
+          Get-ChildItem env: | Where-Object { $_.Name -match '^(CL|_CL_|INCLUDE|LIB)$' } | Format-Table -AutoSize | Out-String
+          Write-Host "=== MSBuild preprocessor ==="
+          cmd /c "`"$vcvars`" x64 uwp && msbuild JsrfUwp.vcxproj /nologo /p:Configuration=Release /p:Platform=x64 /pp:preprocessed.xml 2>&1" | Select-Object -Last 5
+          if (Test-Path preprocessed.xml) { Select-String -Path preprocessed.xml -Pattern 'IncludePath|AdditionalIncludeDirectories|ForcedInclude|CompileAsWinRT' | Select-Object -First 20 | ForEach-Object { $_.Line.Trim() } }
 
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
