@@ -46,27 +46,26 @@ jobs:
           $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
           $vs = & $vswhere -latest -products * -property installationPath | Select-Object -First 1
           $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvarsall.bat'
-          $cl = Join-Path $vs 'VC\Tools\MSVC\14.44.35207\bin\Hostx64\x64\cl.exe'
-          $variants = [ordered]@{
-            'baseline' = ''
-            'nostdlib' = '/ZW:nostdlib'
-            'permissive-' = '/permissive-'
-            'sdl' = '/sdl'
-            'projectI' = '/I. /I"Generated Files\\" /I.obj\x64\Release\'
-            'defs' = '/D NDEBUG /D _UNICODE /D UNICODE /D NOMINMAX /D WIN32_LEAN_AND_MEAN /D WINAPI_FAMILY=WINAPI_FAMILY_APP /D __WRL_NO_DEFAULT_LIB__'
-            'zc' = '/Zc:__cplusplus /bigobj /Zc:wchar_t'
-            'GL' = '/GL /O2'
-          }
-          foreach ($k in $variants.Keys) {
-            Write-Host "=== Md5.cpp $k : $($variants[$k]) ==="
-            cmd /c "`"$vcvars`" x64 uwp && `"$cl`" /nologo /c /ZW /EHsc /std:c++17 $($variants[$k]) /Fo$env:RUNNER_TEMP\ src\Core\Md5.cpp 2>&1" | Select-Object -First 6
-            Write-Host "exit=$LASTEXITCODE"
-          }
-          Write-Host "=== env CL/INCLUDE ==="
-          Get-ChildItem env: | Where-Object { $_.Name -match '^(CL|_CL_|INCLUDE|LIB)$' } | Format-Table -AutoSize | Out-String
-          Write-Host "=== MSBuild preprocessor ==="
-          cmd /c "`"$vcvars`" x64 uwp && msbuild JsrfUwp.vcxproj /nologo /p:Configuration=Release /p:Platform=x64 /pp:preprocessed.xml 2>&1" | Select-Object -Last 5
-          if (Test-Path preprocessed.xml) { Select-String -Path preprocessed.xml -Pattern 'IncludePath|AdditionalIncludeDirectories|ForcedInclude|CompileAsWinRT' | Select-Object -First 20 | ForEach-Object { $_.Line.Trim() } }
+          cmd /c "`"$vcvars`" x64 uwp && set" | Where-Object { $_ -match '^(INCLUDE|LIB|PATH)=' } | ForEach-Object { $n,$v = $_ -split '=',2; Set-Item -Path "env:$n" -Value $v }
+          $log = & ./scripts/Package-Uwp.ps1 -Configuration Release -OutputDir AppPackages 2>&1 | Out-String -Stream
+          $clLine = $log | Where-Object { $_ -match 'CL\.exe' } | Select-Object -First 1
+          Write-Host "CL LINE: $clLine"
+          $args = ($clLine -replace '^\s*\S*CL\.exe\s+', '')
+          Write-Host "=== replay exact MSBuild command line ==="
+          cmd /c "cl.exe $args 2>&1" | Select-Object -First 8
+          Write-Host "exit=$LASTEXITCODE"
+          $noFu = ($args -replace '/FU"[^"]*"\s*', '')
+          Write-Host "=== replay without /FU ==="
+          cmd /c "cl.exe $noFu 2>&1" | Select-Object -First 8
+          Write-Host "exit=$LASTEXITCODE"
+          $one = ($noFu -replace 'src\\\S+\.cpp', '') + ' src\Core\Md5.cpp'
+          Write-Host "=== replay without /FU, Md5 only: $one ==="
+          cmd /c "cl.exe $one 2>&1" | Select-Object -First 8
+          Write-Host "exit=$LASTEXITCODE"
+          Write-Host "=== INCLUDE ==="
+          $env:INCLUDE
+          Write-Host "=== preprocess vccorlib via Md5 /P ==="
+          cmd /c "cl.exe /nologo /P /ZW /EHsc /std:c++17 /Fi$env:RUNNER_TEMP\md5.i src\Core\Md5.cpp 2>&1" | Select-Object -First 4
 
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
