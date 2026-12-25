@@ -1,0 +1,53 @@
+{
+  "commit": "09ccc653586fe4a2ccb9e53333fd00e8bcbeb326",
+  "game_translation_units": 2,
+  "known_functions": 7,
+  "known_data_symbols": 0,
+  "function_symbols": [
+    {
+      "name": "void FUN_00013a80(int param_1);",
+      "address": "0x13a80",
+      "source": "main/main.c"
+    },
+    {
+      "name": "void main_loop(int param_1);",
+      "address": "0x13f80",
+      "source": "main/main.c"
+    },
+    {
+      "name": "void FUN_00145ca6(int param_1);",
+      "address": "0x145ca",
+      "source": "main/main.c"
+    },
+    {
+      "name": "void FUN_000659c0(void);",
+      "address": "0x659c0",
+      "source": "main/main.c"
+    },
+    {
+      "name": "void shell_initialize(void *);",
+      "address": "0x12c10",
+      "source": "shell_xbox.obj"
+    },
+    {
+      "name": "int __cdecl main(int argc, const char **argv, const char **envp);",
+      "address": "0x6f9e0",
+      "source": "shell_xbox.obj"
+    },
+    {
+      "name": "void * __cdecl _malloc(size_t __size);",
+      "address": "0x17c953",
+      "source": "shell_xbox.obj"
+    }
+  ],
+  "fixed_address_calls_in_main_loop": [
+    "FUN_00013a80",
+    "FUN_000659c0",
+    "FUN_00145ca6"
+  ],
+  "original_xbox_kernel_image_base_present": true,
+  "upstream_output": "Patched original-Xbox XBE, not a native UWP executable",
+  "executable_md5_for_identification_only": "f4e366bfdceee551a09f42219c90d84e",
+  "top_level_license_files": [],
+  "game_assets_inspected": false
+}

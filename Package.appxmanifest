@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         IgnorableNamespaces="uap">
+  <Identity Name="Local.JSRF.UwpFoundation" Publisher="CN=JSRF-Dev" Version="0.1.0.0" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>JSRF UWP Foundation</DisplayName>
+    <PublisherDisplayName>Local development</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <Description>Xbox UWP port foundation. Not a playable game.</Description>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Xbox" MinVersion="10.0.16299.0" MaxVersionTested="10.0.19041.0" />
+    <!-- Desktop is included for local shell debugging; Xbox is the primary target. -->
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.16299.0" MaxVersionTested="10.0.19041.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="x-generate" />
+  </Resources>
+  <Applications>
+    <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="JsrfUwp.App">
+      <uap:VisualElements DisplayName="JSRF UWP Foundation"
+                          Square150x150Logo="Assets\Square150x150Logo.png"
+                          Square44x44Logo="Assets\Square44x44Logo.png"
+                          Description="Native Xbox UWP port foundation; gameplay is not implemented."
+                          BackgroundColor="#0B121B" AppListEntry="default">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" Square71x71Logo="Assets\Square71x71Logo.png" />
+        <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#0B121B" />
+        <uap:InitialRotationPreference>
+          <uap:Rotation Preference="landscape" />
+          <uap:Rotation Preference="landscapeFlipped" />
+        </uap:InitialRotationPreference>
+      </uap:VisualElements>
+    </Application>
+  </Applications>
+  <!-- App-local storage and gamepad polling need no broad filesystem or network capability. -->
+  <Capabilities />
+</Package>

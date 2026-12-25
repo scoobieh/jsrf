@@ -1,0 +1,49 @@
+name: Windows UWP package
+
+on:
+  workflow_dispatch:
+
+jobs:
+  package:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run portable tests
+        shell: pwsh
+        run: |
+          python tools/run_core_tests.py
+          python tools/run_asset_validator_tests.py
+          python tools/validate_project.py
+
+      - name: Ensure C++ UWP tools
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $installPath = & $vswhere -latest -products * -property installationPath | Select-Object -First 1
+          if (-not $installPath) { throw 'Visual Studio not found on runner.' }
+          $installer = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\setup.exe'
+          & $installer modify --installPath $installPath `
+            --add Microsoft.VisualStudio.ComponentGroup.UWP.VC `
+            --add Microsoft.VisualStudio.ComponentGroup.UWP.Support `
+            --add Microsoft.VisualStudio.Component.Windows10SDK.19041 `
+            --quiet --norestart --wait
+          if ($LASTEXITCODE -notin @(0, 3010)) { throw "VS installer failed: $LASTEXITCODE" }
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build unsigned UWP package
+        shell: pwsh
+        run: ./scripts/Package-Uwp.ps1 -Configuration Release -OutputDir AppPackages
+
+      - name: Upload unsigned package
+        uses: actions/upload-artifact@v4
+        with:
+          name: jsrf-uwp-unsigned-x64
+          path: AppPackages/**
+          if-no-files-found: error

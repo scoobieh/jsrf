@@ -1,0 +1,7 @@
+{
+  "repository": "https://github.com/dplewis/jsrf.git",
+  "commit": "09ccc653586fe4a2ccb9e53333fd00e8bcbeb326",
+  "executable_md5": "f4e366bfdceee551a09f42219c90d84e",
+  "role": "Pinned reference for the port; upstream XBE patch sources are not linked into UWP.",
+  "original_game_files_included": false
+}

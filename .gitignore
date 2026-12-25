@@ -1,0 +1,14 @@
+.vs/
+.obj/
+out/
+AppPackages/
+BundleArtifacts/
+.upstream/
+*.user
+*.aps
+*.pfx
+*.suo
+*.VC.db
+*.VC.opendb
+__pycache__/
+*.pyc
